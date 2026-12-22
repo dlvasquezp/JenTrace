@@ -9,6 +9,7 @@ import math
 import matplotlib.patches
 import matplotlib.pyplot as plt
 from numpy import pi
+from ray_trc import Prop, grinTrace
 #import JenTrace.opt_sfc as optElement
 
 def mechanical_SemDia(z,surface):
@@ -340,13 +341,20 @@ def plot_rayTrace(rayTrace, fig=[], ax=[], color='b'):
             if w == 0:
                 z0.append(0)
             else:
-                z0.append(z0[w-1] + rayTrace[q][0][w-1])
+                z0.append(z0[w-1] + rayTrace[q][Prop.d][w-1])
     
         for w in range(1,dim[2]):
-            lines2D.append(matplotlib.lines.Line2D((z0[w-1]+ rayTrace[q][7][w-1]
-                                                   ,z0[w]  + rayTrace[q][7][w])
-                                                   ,(rayTrace[q][9][w-1],rayTrace[q][9][w])
-                                                   ,color=color))    
+            if rayTrace[q][Prop.surfType][w-1]==3:
+                xGrin,yGrin,zGrin = grinTrace (rayTrace,q,w)
+                #print( z0[w-1],rayTrace[q][Prop.Z][w-1])
+                lines2D.append(matplotlib.lines.Line2D(zGrin - min(zGrin) + z0[w-1]+ rayTrace[q][Prop.Z][w-1],
+                                                       yGrin
+                                                       ,color='r'))
+            else:
+                lines2D.append(matplotlib.lines.Line2D((z0[w-1]+ rayTrace[q][Prop.Z][w-1]
+                                                        ,z0[w]  + rayTrace[q][Prop.Z][w])
+                                                       ,(rayTrace[q][Prop.Y][w-1],rayTrace[q][Prop.Y][w])
+                                                       ,color=color))    
     
     for w in lines2D:
         ax.add_line(w)
@@ -355,7 +363,7 @@ def plot_rayTrace(rayTrace, fig=[], ax=[], color='b'):
     xlim = ax.get_xlim()
     ylim = ax.get_ylim()
     newXlim = [min(z0),max(z0)]
-    newYlim = [rayTrace[:,9,:].min(),rayTrace[:,9,:].max()]
+    newYlim = [rayTrace[:,Prop.Y,:].min(),rayTrace[:,Prop.Y,:].max()]
     
     if newXlim[0] < xlim[0]: xlim = [newXlim[0]-1,   xlim[1]  ]
     if newXlim[1] > xlim[1]: xlim = [   xlim[0]  ,newXlim[1]+1]

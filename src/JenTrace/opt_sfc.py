@@ -60,7 +60,7 @@ class standard (OpSurface):
         
     def __repr__(self):
         return (
-            f"standard("
+            f"Standard("
             f"thickness={self.thickness}, "
             f"curvature={self.curvature}, "
             f"material={self.material}, "
@@ -90,7 +90,7 @@ class paraxial (OpSurface):
         
     def __repr__(self):
         return (
-            f"paraxial("
+            f"Paraxial("
             f"thickness={self.thickness}, "
             f"focalLength={self.focalLength}, "
             f"material={self.material}, "
@@ -99,54 +99,48 @@ class paraxial (OpSurface):
         
 class grin (OpSurface):
     '''
-    Radial-Gradient-Index Media
+    Radial-Gradient-Index Media (Gradient 5)
     
-    n(r)=n0(1-((A*(r**2))/2))
-    
-    n0 = B + C/(lam**2)
-    
-    A = (K0 + K1/(lam**2) + K2/(lam**4))**2
+    n(r)= n0 + (n2*r^2) + (n4*r^4)
     
     '''
     
-    validOptimizationParam = ['thickness','curvature',
-                              'B', 'C', 'K0', 'K1', 'K2']
+    validOptimizationParam = ['thickness',
+                              'n0', 'n2', 'n4']
     
-    def __init__(self, thickness=10, curvature=0,clearSemDia=10 , B=1, C=0, K0=1,K1=0,K2=0): 
+    def __init__(self, thickness=10,clearSemDia=10, curvature=0 , n0=1, n2=0, n4=0, maxStep=5.0E-2, dispersionModel="GTLINEU"): 
         
         self.check_argument(thickness,'thickness') 
-        self.check_argument(curvature,'curvature')
-        self.check_argument(B,'B')
-        self.check_argument(C,'C')
-        self.check_argument(K0,'K0')
-        self.check_argument(K1,'K1')
-        self.check_argument(K2,'K2')
+        self.check_argument(curvature,'curvature') 
         self.check_argument(clearSemDia,'clearSemDia')
-        
-        self.surfType  = 'grin'
+        self.check_argument(n0,'n0')
+        self.check_argument(n2,'n2')
+        self.check_argument(n4,'n4')
+
+        self.surfType  = 'Grin'
         self.thickness  = thickness 
         self.curvature = curvature
         self.material  = None
         self.clearSemDia = clearSemDia
-        self.B  = B
-        self.C  = C
-        self.K0 = K0
-        self.K1 = K1
-        self.K2 = K2
+        self.n0 = n0
+        self.n2 = n2
+        self.n4 = n4
+        self.maxStep = maxStep
+        self.dispersionModel = dispersionModel
         
         self.varProp     = set()
         
     def __repr__(self):
         return (
-            f"grin("
+            f"Grin("
             f"thickness={self.thickness}, "
             f"curvature={self.curvature}, "
             f"clearSemDia={self.clearSemDia}, "
-            f"B={self.B}, "
-            f"C={self.C}, "
-            f"K0={self.K0}, "
-            f"K1={self.K1}, "
-            f"K2={self.K2})"
+            f"n0={self.n0}, "
+            f"n2={self.n2}, "
+            f"n4={self.n4}, "
+            f"maxStep={self.maxStep}, "
+            f"dispersionModel={self.dispersionModel})"
         )
         
 class aspheric (OpSurface):
@@ -175,7 +169,7 @@ class aspheric (OpSurface):
         self.check_argument(A12,'A12')
         self.check_argument(A14,'A14')
         
-        self.surfType  = 'aspheric'
+        self.surfType  = 'Aspheric'
         self.thickness  = thickness 
         self.curvature = curvature
         self.material  = material
@@ -192,7 +186,7 @@ class aspheric (OpSurface):
         
     def __repr__(self):
         return (
-            f"aspheric("
+            f"Aspheric("
             f"thickness={self.thickness}, "
             f"curvature={self.curvature}, "
             f"material={self.material}, "

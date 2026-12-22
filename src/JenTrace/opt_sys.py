@@ -163,8 +163,8 @@ class OpSysData:
                 
             if isinstance(surface,optElement.grin):
                 if not actualHeader == 'grin':
-                    headerGrin = ['','','','','', '','B','C','K0','K1','K2']
-                    print("{: >5}{: >12}{: >12}{: >12}{: >12}{: >13}{: >6}{: >6}{: >6}{: >6}{: >6}".format(*headerGrin))
+                    headerGrin = ['','','','','', '','n0','n2','n4','maxStep','dispModel']
+                    print("{: >5}{: >12}{: >12}{: >12}{: >12}{: >13}{: >6}{: >6}{: >6}{: >12}{: >12}".format(*headerGrin))
                 
                 print(
                     f"{idx:5d}"
@@ -173,11 +173,11 @@ class OpSysData:
                     f"{self.fmt(surface.curvature, 'curvature', surface.varProp ,'12.3f')}"
                     f"{'-':>12}"
                     f"{surface.clearSemDia:13.2f}"
-                    f"{self.fmt(surface.B, 'B',  surface.varProp ,'6.2f')}"
-                    f"{self.fmt(surface.C, 'C',  surface.varProp ,'6.2f')}"
-                    f"{self.fmt(surface.K0,'K0', surface.varProp ,'6.2f')}"
-                    f"{self.fmt(surface.K1,'K1', surface.varProp ,'6.2f')}"
-                    f"{self.fmt(surface.K2,'K2', surface.varProp ,'6.2f')}"
+                    f"{self.fmt(surface.n0,'n0', surface.varProp ,'6.2f')}"
+                    f"{self.fmt(surface.n2,'n2', surface.varProp ,'6.2f')}"
+                    f"{self.fmt(surface.n4,'n4', surface.varProp ,'6.2f')}"
+                    f"{self.fmt(surface.maxStep,'maxStep', surface.varProp ,'>12')}"
+                    f"{self.fmt(surface.dispersionModel,'dispersionModel', surface.varProp ,'>12')}"
                     
                     )
                 
@@ -195,7 +195,7 @@ class OpSysData:
                     f"{self.fmt(surface.curvature, 'curvature', surface.varProp ,'12.3f')}"
                     f"{self.fmt(surface.material, 'material', surface.varProp ,'>12')}"
                     f"{surface.clearSemDia:13.2f}"
-                    f"{self.fmt(surface.K  ,  'B', surface.varProp ,'6.2f')}"
+                    f"{self.fmt(surface.K  ,  'K', surface.varProp ,'6.2f')}"
                     f"{self.fmt(surface.A4 , 'A4', surface.varProp ,'8.1E')}"
                     f"{self.fmt(surface.A6 , 'A6', surface.varProp ,'8.1E')}"
                     f"{self.fmt(surface.A8 , 'A8', surface.varProp ,'8.1E')}"
@@ -286,7 +286,7 @@ if __name__=='__main__':
     syst1.mark_variable('thickness',surfIndex=5)
     syst1.mark_variable(surfIndex=5,varName='curvature')
     
-    syst1.add_surface(optElement.grin(curvature=-1/4,clearSemDia=7))
+    syst1.add_surface(optElement.grin(clearSemDia=7))
     
     
     #syst1.add_surface(4,1/4.0,1.5,surfPara=['test'],varProp='100')
