@@ -4,15 +4,15 @@ Created on Fri Mar 20 19:29:17 2020
 @author: David Vasquez
 class OpSysData
 """
-try: import JenTrace
+try: import core
 except ModuleNotFoundError: 
     import os, sys
     sys.path.insert(0,os.path.dirname(os.getcwd()))
     
 import matplotlib.pyplot as plt
-from JenTrace.plt_fnc import plot_system
-from JenTrace.catalog import OPT_GLASS
-import JenTrace.opt_sfc as optElement
+from core.plt_fnc import plot_system
+from core.catalog import OPT_GLASS
+import core.opt_sfc as optElement
 
 class OpSysData:
     

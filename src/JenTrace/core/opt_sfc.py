@@ -5,12 +5,12 @@ Created on Wed Sep 23 22:57:23 2026
 @author: vasquezpinzondavid
 """
 
-try: import JenTrace
+try: import core
 except ModuleNotFoundError: 
     import os, sys
     sys.path.insert(0,os.path.dirname(os.getcwd()))
     
-from JenTrace.catalog import OPT_GLASS
+from core.catalog import OPT_GLASS
 
 
 class OpSurface:

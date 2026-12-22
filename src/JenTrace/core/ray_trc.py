@@ -15,7 +15,7 @@ except ModuleNotFoundError:
     import os, sys
     sys.path.insert(0,os.path.dirname(os.getcwd()))
 
-from JenTrace.catalog import OPT_GLASS, sellmeierDispForm
+from core.catalog import OPT_GLASS, sellmeierDispForm
 from cat_grin import gradient5_radial
 import math
 import numpy
@@ -581,7 +581,7 @@ if __name__ == '__main__':
     from ray_src import PointSource,RaySource
     from opt_sys import OpSysData
     from plt_fnc import plot_rayTrace, plot_system
-    import JenTrace.opt_sfc as optElement
+    import core.opt_sfc as optElement
     import matplotlib.pyplot as plt
     
     # pto1  = PointSource([1,2,0],1040)
