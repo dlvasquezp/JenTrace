@@ -5,13 +5,11 @@ Created on Wed Sep 23 22:57:23 2026
 @author: vasquezpinzondavid
 """
 
-try: import core
+try: import JenTrace
 except ModuleNotFoundError: 
     import os, sys
     sys.path.insert(0,os.path.dirname(os.getcwd()))
-    
 from core.catalog import OPT_GLASS
-
 
 class OpSurface:
     varProp     = set()
@@ -38,7 +36,7 @@ class OpSurface:
     def unmark_variable(self,varName):
         assert varName in self.validOptimizationParam , '{} is not a valid optimization parameter'.format(varName)
         self.varProp.discard(varName)
-        
+      
 class standard (OpSurface):
 
     validOptimizationParam = ['thickness','curvature','material']
@@ -66,7 +64,7 @@ class standard (OpSurface):
             f"material={self.material}, "
             f"clearSemDia={self.clearSemDia})"
         )
-        
+      
 class paraxial (OpSurface):
 
     validOptimizationParam = ['thickness','focalLength']

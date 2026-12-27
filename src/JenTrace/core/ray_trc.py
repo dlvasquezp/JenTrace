@@ -623,7 +623,8 @@ if __name__ == '__main__':
     fig, ax = plt.subplots()
     fig, ax = plot_system(syst1,fig=fig,ax=ax)
     fig, ax = plot_rayTrace(trace1,fig=fig,ax=ax,color='b')
-    
+    fig.show()
+
     print_report(trace1, 'prop',index=8)
     print_report(trace1, 'prop',index=9)
     
