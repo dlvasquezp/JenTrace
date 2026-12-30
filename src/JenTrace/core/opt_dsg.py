@@ -4,17 +4,16 @@ Created on Sat Mar 21 21:21:14 2020
 @author: David Vasquez
 Class OpDesign
 """
-try: import JenTrace
-except ModuleNotFoundError: 
-    import os, sys
-    sys.path.insert(0,os.path.dirname(os.getcwd()))
 
-from JenTrace.plt_fnc import plot_system, plot_rayTrace
-from JenTrace.opt_sys import OpSysData
-from JenTrace.ray_src import RaySource,PointSource,InfinitySource
-from JenTrace.ray_trc import trace,print_report
-from JenTrace.mrt_fnc import LMN_apertureStop,XYZ_apertureStop,XYZ_image
-from JenTrace.spt_dgm import spot_diagram
+from JenTrace.core.plt_fnc import plot_system, plot_rayTrace
+#from JenTrace.core.opt_sys import OpSysData
+from JenTrace.core.ray_src import RaySource,PointSource,InfinitySource
+from JenTrace.core.ray_trc import trace,print_report
+from JenTrace.core.ray_trc import Prop
+from JenTrace.core.mrt_fnc import LMN_apertureStop,XYZ_apertureStop,XYZ_image
+from JenTrace.core.spt_dgm import spot_diagram
+#import JenTrace.core.opt_sfc as optElement
+
 from scipy.optimize import minimize, brute, fmin
 import matplotlib.pyplot as plt
 import numpy as np
@@ -62,7 +61,7 @@ class OpDesign:
         self.aprRad=aprRad
         
     def change_aperture_index(self,aprInd):
-        surf_len = len(self.optSys.SurfaceData)
+        surf_len = len(self.optSys.surfaceData)
         assert isinstance(aprInd,int),'Invalid aperture index (aprInd) data type'
         assert aprInd > 0 and aprInd < (surf_len-1), 'Invalid aperture index (aprInd) value'
         self.aprInd=aprInd
@@ -71,8 +70,8 @@ class OpDesign:
         samSrcWvln= self.usrSrc.Wavelength
         
         #Define directions from the point source to the first surface rand
-        surf1Position = self.optSys.SurfaceData[0][0]
-        surf1SemiDia  = self.optSys.SurfaceData[0][4]
+        surf1Position = self.optSys.surfaceData[0].thickness
+        surf1SemiDia  = self.optSys.surfaceData[0].clearSemDia
         
         noRings=9
         centers=[]
@@ -122,7 +121,7 @@ class OpDesign:
                 samSrc.new_ray(XYZ,LMN,samSrcWvln)
             
         # Make ray trace
-        initRayTrace = trace(samSrc.RayList, self.optSys.SurfaceData)
+        initRayTrace = trace(samSrc.RayList, self.optSys.surfaceData)
 
         return initRayTrace 
 
@@ -138,48 +137,36 @@ class OpDesign:
         else:
             print(self.dsgError)
             raise Warning('numerical error out of bounds, check aperture index or radius')
-            '''
-            if self.dsgError[2] > self.tolError:
-                if self.designType =='telecentric':
-                    self.dsgSolved   = True
-                    self.dsgInfSrc   = np.nan
-                    self.dsgInfTrace = np.nan
-                    self.dsgError[2] = np.nan
-                else:
-                    print(self.dsgError)
-                    raise Warning('numerical error out of bounds, to disable this warning due to telecentricity, pass designType="telecentric"')
-            else:
-                print(self.dsgError)
-                raise Warning('numerical error out of bounds, check aperture index or radius')
-            '''
+
     def trace_optical_design(self):
-        self.raySrcTrace = trace(self.usrSrc.RayList   ,self.optSys.SurfaceData)
-        self.dsgPtoTrace = trace(self.dsgPtoSrc.RayList,self.optSys.SurfaceData)
-        #self.dsgInfTrace = trace(self.dsgInfSrc.RayList,self.optSys.SurfaceData)
+        self.raySrcTrace = trace(self.usrSrc.HauptRay   ,self.optSys.surfaceData)
+        self.dsgPtoTrace = trace(self.dsgPtoSrc.HauptRay,self.optSys.surfaceData)
+        #self.dsgInfTrace = trace(self.dsgInfSrc.RayList,self.optSys.surfaceData)
         
     def propagate_essential_rays(self, caller=None):
         self.dsgError  = []
         usrSrcError=[]
         dsgPtoSrcError=[]
         #dsgInfSrcError=[]
-        for rayIndex in range(5):
+        for rayIndex in self.usrSrc.HauptRay:
             #User ray source
             if isinstance(self.usrSrc,PointSource):
                 # Calculate initial optimization direction
                 if caller == 'minimization':
                     #cosDirZ = self.dsgPtoTrace[rayIndex,21,0]
                     #x0  = [self.dsgPtoTrace[rayIndex,19,0]/cosDirZ,self.dsgPtoTrace[rayIndex,20,0]/cosDirZ]
-                    x0  = self.usrSrc.RayList[rayIndex][1][0:2]
+                    #x0  = self.usrSrc.RayList[rayIndex][1][0:2]
+                    x0  = self.usrSrc.HauptRay[rayIndex]['LMN'][0:2]
                 else:
                     nearIdx = self.nearest_aperture_ray(rayIndex)
-                    cosDirZ = self.initRayTrace[nearIdx,21,0]
-                    x0  = [self.initRayTrace[nearIdx,19,0]/cosDirZ,self.initRayTrace[nearIdx,20,0]/cosDirZ]
+                    cosDirZ = self.initRayTrace[nearIdx,Prop.N,0]
+                    x0  = [self.initRayTrace[nearIdx,Prop.L,0]/cosDirZ,self.initRayTrace[nearIdx,Prop.M,0]/cosDirZ]
                 LMN, rayError = self.propagate_ray (self.usrSrc   , rayIndex, x0)
                 self.usrSrc.change_LMN(LMN,rayIndex)
                 usrSrcError.append(rayError)
             if isinstance(self.usrSrc,InfinitySource):
                 # Calculate intial optimization position
-                d   = self.optSys.SurfaceData[0][0]
+                d   = self.optSys.surfaceData[0].thickness
                 m   = self.usrSrc.DirecCos
                 x0  = [-d*m[0],-d*m[1]]
                 XYZ, rayError = self.propagate_ray (self.usrSrc   , rayIndex, x0)
@@ -199,27 +186,27 @@ class OpDesign:
         #self.dsgError.append(sum(dsgInfSrcError))
         
     def nearest_aperture_ray(self,rayIndex)->int:
-        xPosList = self.initRayTrace[:,8,self.aprInd]
-        yPosList = self.initRayTrace[:,9,self.aprInd]
+        xPosList = self.initRayTrace[:,Prop.X,self.aprInd]
+        yPosList = self.initRayTrace[:,Prop.Y,self.aprInd]
         
-        if rayIndex == 0:
-            nearIdx = np.argmin((np.power(xPosList,2)+np.power(yPosList,2)))
+        if rayIndex == 'chief':
+            nearIdx = np.nanargmin((np.power(xPosList,2)+np.power(yPosList,2)))
         
-        if rayIndex == 1:
+        if rayIndex == 'marginal_py':
             distDif = np.array(yPosList)-self.aprRad
-            nearIdx = np.argmin((np.power(xPosList,2)+np.power(distDif,2)))
+            nearIdx = np.nanargmin((np.power(xPosList,2)+np.power(distDif,2)))
 
-        if rayIndex == 2:
+        if rayIndex == 'marginal_ny':
             distDif = np.array(yPosList)+self.aprRad
-            nearIdx = np.argmin((np.power(xPosList,2)+np.power(distDif,2)))
+            nearIdx = np.nanargmin((np.power(xPosList,2)+np.power(distDif,2)))
             
-        if rayIndex == 3:
+        if rayIndex == 'marginal_px':
             distDif = np.array(xPosList)-self.aprRad
-            nearIdx = np.argmin((np.power(distDif,2)+np.power(yPosList,2)))
+            nearIdx = np.nanargmin((np.power(distDif,2)+np.power(yPosList,2)))
             
-        if rayIndex == 4:
+        if rayIndex == 'marginal_nx':
             distDif = np.array(xPosList)+self.aprRad
-            nearIdx = np.argmin((np.power(distDif,2)+np.power(yPosList,2)))
+            nearIdx = np.nanargmin((np.power(distDif,2)+np.power(yPosList,2)))
         
         return nearIdx
             
@@ -252,7 +239,7 @@ class OpDesign:
                 # Get result
                 #rayError = res.fun
                 #x1  = res.x
-                print(rayError)
+                #print(rayError)
             LMN = RaySource.calc_direcCos([x1[0],x1[1],1])
             return LMN, rayError
         
@@ -270,31 +257,31 @@ class OpDesign:
                 x1  = resbrute[0]
                 # Get result 
                 #rayError = res.fun
-                print(rayError)
+                #print(rayError)
             XYZ = [x1[0],x1[1],0]
             return XYZ, rayError
         
     def aperture_ray_error(self,RayTrace, indexRay)->float:
         
-        if indexRay == 0:
-            error    = (abs(RayTrace[indexRay, 4 ,self.aprInd])
-                       +abs(RayTrace[indexRay, 3 ,self.aprInd]))
+        if indexRay == 'chief':
+            error    = (abs(RayTrace[0, Prop.Y0 ,self.aprInd])
+                       +abs(RayTrace[0, Prop.X0 ,self.aprInd]))
             
-        if indexRay == 1:
-            error    = (abs(+self.aprRad - RayTrace[indexRay, 4 ,self.aprInd])
-                       +abs(RayTrace[indexRay, 3 ,self.aprInd]))
+        if indexRay == 'marginal_py':
+            error    = (abs(+self.aprRad - RayTrace[1, Prop.Y0 ,self.aprInd])
+                       +abs(RayTrace[1, Prop.X0 ,self.aprInd]))
                         
-        if indexRay == 2:
-            error    = (abs(-self.aprRad - RayTrace[indexRay, 4 ,self.aprInd])
-                       +abs(RayTrace[indexRay, 3 ,self.aprInd]))
+        if indexRay == 'marginal_ny':
+            error    = (abs(-self.aprRad - RayTrace[2, Prop.Y0 ,self.aprInd])
+                       +abs(RayTrace[2, Prop.X0 ,self.aprInd]))
                        
-        if indexRay == 3:
-            error    = (abs(+self.aprRad - RayTrace[indexRay, 3 ,self.aprInd])
-                       +abs(RayTrace[indexRay, 4 ,self.aprInd]))
+        if indexRay == 'marginal_px':
+            error    = (abs(+self.aprRad - RayTrace[3, Prop.X0 ,self.aprInd])
+                       +abs(RayTrace[3, Prop.Y0 ,self.aprInd]))
             
-        if indexRay == 4:
-            error    = (abs(-self.aprRad - RayTrace[indexRay, 3 ,self.aprInd])
-                       +abs(RayTrace[indexRay, 4 ,self.aprInd]))
+        if indexRay == 'marginal_nx':
+            error    = (abs(-self.aprRad - RayTrace[4, Prop.X0 ,self.aprInd])
+                       +abs(RayTrace[4, Prop.Y0 ,self.aprInd]))
         
         return error
     
@@ -312,7 +299,7 @@ class OpDesign:
             #replace cosine director    
             ptoSrc.change_LMN(LMN,indexRay)
             #Make Raytrace
-            RayTrace  = trace(ptoSrc.RayList,self.optSys.SurfaceData)
+            RayTrace  = trace(ptoSrc.HauptRay,self.optSys.surfaceData)
             #Calculate error
             error = self.aperture_ray_error(RayTrace,indexRay)
             errorList.append([error])
@@ -347,12 +334,12 @@ class OpDesign:
             
     def autofocus(self):
         #Perform optimization
-        x0 = self.optSys.SurfaceData[-2][0]
+        x0 = self.optSys.surfaceData[-2].thickness
         sptSrc,sptTrace = spot_diagram(self,noRays=100)
         res= minimize(XYZ_image, x0,args=(self,sptSrc),method='Nelder-Mead')
         #Replace value
         x1 = res.x
-        self.optSys.SurfaceData[-2][0]=x1[0]
+        self.optSys.surfaceData[-2].thickness = x1[0]
         #Actualize trace
         self.solve_dsg()
         
@@ -370,72 +357,25 @@ class OpDesign:
     def calculate_entrance_pupil(self):
         if self.dsgSolved:
             #Find pupil Z position
-            chiefRay = self.usrSrc.RayList[0]
-            chiefRayXYZ = np.array(chiefRay[0])
-            chiefRayLMN = np.array(chiefRay[1])
+            chiefRay = self.usrSrc.HauptRay['chief']
+            chiefRayXYZ = np.array(chiefRay['XYZ'])
+            chiefRayLMN = np.array(chiefRay['LMN'])
             #Find chiefRay optical axis intersection
             fun = lambda z: np.sum(np.power(chiefRayXYZ+np.multiply(chiefRayLMN, z/chiefRayLMN[2]),2)[0:2])
-            x0 = [self.optSys.SurfaceData[0][0]]
+            x0 = [self.optSys.surfaceData[0].thickness]
             res = minimize(fun, x0, method='Nelder-Mead')
             pupilZ = res.x
             self.pupPos = pupilZ[0]
             
             #Find mean pupil radius
             pupilSize=[]
-            for q in range(1,5):
-                marginalRay= self.usrSrc.RayList[q]
-                marginalRayXYZ = np.array(marginalRay[0])
-                marginalRayLMN = np.array(marginalRay[1])
+            for q in ['marginal_py', 'marginal_ny', 'marginal_px', 'marginal_nx']:
+                marginalRay= self.usrSrc.HauptRay[q]
+                marginalRayXYZ = np.array(marginalRay['XYZ'])
+                marginalRayLMN = np.array(marginalRay['LMN'])
                 #Propagate marginal rays to the entrance pupil
                 pupilRand = marginalRayXYZ + np.multiply(marginalRayLMN,pupilZ/marginalRayLMN[2])
                 pupilSize.append(pupilRand[0:2])
             pupilRadius = np.mean([pupilSize[0][1],-pupilSize[1][1],pupilSize[2][0],-pupilSize[3][0]])
             self.pupRad = pupilRadius
                                 
-
-    
-if __name__=='__main__':
-    import time
-    start_time = time.time()
-    # Instantiate optical system
-    syst1 = OpSysData()
-    syst1.change_surface(20 ,0 ,1 ,surfIndex=0)
-    syst1.add_surface(    1 ,+0.20,1.42)
-    syst1.add_surface(    2 ,-0.1 ,1.5 )
-    syst1.add_surface(    5 ,-0.2 ,1.0 )
-    clearSemDia=[1,2,1.8,1.8,1.0]
-    syst1.change_clearSemDia(clearSemDia)
-    syst1.plot()
-    
-    # Point source test
-    pto1  = PointSource([0,3,0],635)
-    design1  = OpDesign(pto1,syst1,aprRad=1.0,aprInd=3)
-    print(design1.dsgError)
-    print("--- %s seconds ---" % (time.time() - start_time))
-    design1.plot()
-    design1.autofocus() 
-    design1.plot()
-    print(design1.dsgError)
-    print("--- %s seconds ---" % (time.time() - start_time))
-    
-    #design1.calculate_ray_source()
-    '''
-    pto2  = InfinitySource(RaySource.calc_direcCos([+0.0,-0.4,1.0]), 635)
-    
-    #design2  = OpDesign(pto2,syst1,aprRad=1.6,aprInd=2)
-    
-    
-    #RayTrace = design2.raySrcTrace
-    #Pto      = design2.usrSrc
-    
-    #Plot design
-    #clearSemDia=[1,2,1.8,1.8]
-    design1.plot()
-    pto1.print_report()
-    #design2.plot_design(clearSemDia)
-    pto2.print_report()
-    
-    #Documentacion
-    spot_diagram(design1,show=True)
-    '''
-

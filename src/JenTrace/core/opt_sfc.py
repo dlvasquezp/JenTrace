@@ -1,0 +1,195 @@
+# -*- coding: utf-8 -*-
+"""
+Created on Wed Sep 23 22:57:23 2026
+
+@author: vasquezpinzondavid
+"""
+from JenTrace.core.catalog import OPT_GLASS
+
+class OpSurface:
+    varProp     = set()
+    validOptimizationParam = []
+    
+    def check_argument(self,x='nan',varName=None):
+        if x!='nan':
+            assert isinstance(x,(int,float)), varName + ' must be either int or float.'
+        if varName=='clearSemDia':
+            assert x>0, varName + '({}) should be higher than zero.'.format(x)
+        
+    def check_material(self,material='nan'):
+        if material!='nan':
+            assert isinstance(material,(int,float,str)), 'refraction index [n] must be either int,float or str'
+            if isinstance (material,str):
+                assert material in OPT_GLASS, '{} is not found in the optical glass catalog. The available materials are: {} '.format(material, [k for k in OPT_GLASS.keys()])
+                
+    def mark_variable(self,varName):
+        assert varName in self.validOptimizationParam , '{} is not a valid optimization parameter'.format(varName)
+        if varName == 'material':
+            assert not isinstance(getattr(self, varName),str) , 'material: {} can not be set as optimization parameter'.format(getattr(self, varName))
+        self.varProp.add(varName)
+        
+    def unmark_variable(self,varName):
+        assert varName in self.validOptimizationParam , '{} is not a valid optimization parameter'.format(varName)
+        self.varProp.discard(varName)
+      
+class standard (OpSurface):
+
+    validOptimizationParam = ['thickness','curvature','material']
+    
+    def __init__(self, thickness=10, curvature=10, material=1, clearSemDia=10): 
+         
+        self.check_argument(thickness,'thickness') 
+        self.check_argument(curvature,'curvature') 
+        self.check_material(material) 
+        self.check_argument(clearSemDia,'clearSemDia')
+        
+        self.surfType  = 'Standard'
+        self.thickness  = thickness 
+        self.curvature = curvature    
+        self.material  = material 
+        self.clearSemDia = clearSemDia
+        
+        self.varProp     = set()
+        
+    def __repr__(self):
+        return (
+            f"Standard("
+            f"thickness={self.thickness}, "
+            f"curvature={self.curvature}, "
+            f"material={self.material}, "
+            f"clearSemDia={self.clearSemDia})"
+        )
+      
+class paraxial (OpSurface):
+
+    validOptimizationParam = ['thickness','focalLength']
+    
+    def __init__(self, thickness=10, focalLength=10, material=1, clearSemDia=10): 
+        
+        assert focalLength != 0, 'focalLength must be different from 0'
+        self.check_argument(thickness,'thickness') 
+        self.check_argument(focalLength,'focalLength') 
+        self.check_material(material) 
+        self.check_argument(clearSemDia,'clearSemDia')
+        
+        self.surfType   = 'Paraxial'
+        self.thickness  = thickness 
+        self.curvature  = None
+        self.focalLength = focalLength  
+        self.material    = material 
+        self.clearSemDia = clearSemDia
+        
+        self.varProp     = set()
+        
+    def __repr__(self):
+        return (
+            f"Paraxial("
+            f"thickness={self.thickness}, "
+            f"focalLength={self.focalLength}, "
+            f"material={self.material}, "
+            f"clearSemDia={self.clearSemDia})"
+        )
+        
+class grin (OpSurface):
+    '''
+    Radial-Gradient-Index Media (Gradient 5)
+    
+    n(r)= n0 + (n2*r^2) + (n4*r^4)
+    
+    '''
+    
+    validOptimizationParam = ['thickness',
+                              'n0', 'n2', 'n4']
+    
+    def __init__(self, thickness=10,clearSemDia=10, curvature=0 , n0=1, n2=0, n4=0, maxStep=5.0E-2, dispersionModel="GTLINEU"): 
+        
+        self.check_argument(thickness,'thickness') 
+        self.check_argument(curvature,'curvature') 
+        self.check_argument(clearSemDia,'clearSemDia')
+        self.check_argument(n0,'n0')
+        self.check_argument(n2,'n2')
+        self.check_argument(n4,'n4')
+
+        self.surfType  = 'Grin'
+        self.thickness  = thickness 
+        self.curvature = curvature
+        self.material  = None
+        self.clearSemDia = clearSemDia
+        self.n0 = n0
+        self.n2 = n2
+        self.n4 = n4
+        self.maxStep = maxStep
+        self.dispersionModel = dispersionModel
+        
+        self.varProp     = set()
+        
+    def __repr__(self):
+        return (
+            f"Grin("
+            f"thickness={self.thickness}, "
+            f"curvature={self.curvature}, "
+            f"clearSemDia={self.clearSemDia}, "
+            f"n0={self.n0}, "
+            f"n2={self.n2}, "
+            f"n4={self.n4}, "
+            f"maxStep={self.maxStep}, "
+            f"dispersionModel={self.dispersionModel})"
+        )
+        
+class aspheric (OpSurface):
+    '''
+    Rotationally symmetric aspheric surface
+    
+    z = (c*(r**2))/(1+sqrt(1-(1+K)(c**2)(r**2))) + (A4)(r**4) + (A6)(r**6) + (A8)(r**8) + ...
+    
+    '''
+
+    validOptimizationParam = ['thickness','curvature','material',
+                              'K','A4','A6','A8','A10','A12','A14']
+    
+    def __init__(self, thickness=10, curvature=10, material=1, clearSemDia=10 ,K=0, A4=0, A6=0, A8=0, A10=0, A12=0, A14=0): 
+        
+
+        self.check_argument(thickness,'thickness') 
+        self.check_argument(curvature,'curvature')
+        self.check_material(material) 
+        self.check_argument(clearSemDia,'clearSemDia')
+        self.check_argument(K,'K')
+        self.check_argument(A4,'A4')
+        self.check_argument(A6,'A6')
+        self.check_argument(A8,'A8')
+        self.check_argument(A10,'A10')
+        self.check_argument(A12,'A12')
+        self.check_argument(A14,'A14')
+        
+        self.surfType  = 'Aspheric'
+        self.thickness  = thickness 
+        self.curvature = curvature
+        self.material  = material
+        self.clearSemDia = clearSemDia
+        self.K   = K
+        self.A4  = A4
+        self.A6  = A6
+        self.A8  = A8
+        self.A10 = A10
+        self.A12 = A12
+        self.A14 = A14
+        
+        self.varProp     = set()
+        
+    def __repr__(self):
+        return (
+            f"Aspheric("
+            f"thickness={self.thickness}, "
+            f"curvature={self.curvature}, "
+            f"material={self.material}, "
+            f"clearSemDia={self.clearSemDia}, "
+            f"K={self.K}, "
+            f"A4={self.A4}, "
+            f"A6={self.A6}, "
+            f"A8={self.A8}, "
+            f"A10={self.A10}, "
+            f"A12={self.A12}, "
+            f"A14={self.A14})"
+        )
+    
