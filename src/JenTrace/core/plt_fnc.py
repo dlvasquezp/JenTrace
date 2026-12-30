@@ -7,10 +7,8 @@ function:   -plot_system
 """
 import math
 import matplotlib.patches
-import matplotlib.pyplot as plt
 from numpy import pi
-from ray_trc import Prop, grinTrace
-#import JenTrace.opt_sfc as optElement
+from JenTrace.core.ray_trc import Prop, grinTrace
 
 def mechanical_SemDia(z,surface):
     if surface.__class__.__name__ in ["standard","grin","aspheric"]:   
@@ -135,160 +133,22 @@ def plot_system(optObj, fig=[], ax=[]):
                                                       ,(-y0,-y1,-y1)
                                                       ,c='black',lw=1.0,ls='-'))    
             
-            # if surface.curvature==0:
-            # else:
-            #     radius = 1.0/surface.curvature 
-            #     if abs(+surface.clearSemDia/radius) > 1:    #Check size
-            #         yP.append([z0[q]+radius, +abs(radius)])
-            #     else:
-            #         #r**2=apRadius**2+b**2, zSag = (-)r+b or [+]r-b
-            #         b = math.sqrt(radius**2-lensRadius[q]**2)
-            #         if radius < 0:                             #Decide sag direction
-            #             yP.append([z0[q]+radius+b,+lensRadius[q]])
-            #         else:
-            #             yP.append([z0[q]+radius-b,+lensRadius[q]])
             
-    
-    # for q in surfPatch:
-    #     fig.gca().add_patch(q)
-    # for w in lines2D:
-    #     ax.add_line(w)
-    # for e in arrowPatch:
-    #     ax.add_patch(e)
-        
-    # xlim =[z0[0]-1,z0[-1]+1]
-    # yPoints=[q.clearSemDia for q in optSystem.surfaceData]
-    # maxY = max(yPoints)+1
-    # ylim =[-maxY,+maxY]
-    # #ylim =[-11,+11]
-    
-    # ax.set_xlim(xlim)
-    # ax.set_ylim(ylim)
-    # plt.show()
-    
-    # #Check if the lens radius are complete
-    # lensRadius =[]
-    # for q in range(surf_len):
-    #     lensRadius.append(optSystem.surfaceData[q][4])
-    
-    
-    # #list the surface center
-    # zR=[]
-    # for q in range(surf_len):
-    #     if optSystem.surfaceData[q][1] == 0:
-    #         zR.append(z0[q])
-    #     else:
-    #         zR.append(z0[q]+(1.0/optSystem.surfaceData[q][1]))
-    
-    # #List off-axis points // Only the upper point is plotted, the 2nd is mirrorred
-    # yP=[]
-    # for q in range(surf_len):
-    #     if q == 0 or q==(surf_len-1):                          #Skipt the first and last surface
-    #         yP.append([z0[q],+lensRadius[q]])
-    #     else:
-    #         if optSystem.surfaceData[q][1] == 0:               #Check curvature different from 0
-    #             yP.append([z0[q],+lensRadius[q]])
-    #         else:
-    #             radius = 1.0/optSystem.surfaceData[q][1] 
-    #             if abs(+lensRadius[q]/radius) > 1:                   #Check size
-    #                 yP.append([z0[q]+radius, +abs(radius)])
-    #             else:
-    #                 #r**2=apRadius**2+b**2, zSag = (-)r+b or [+]r-b
-    #                 b = math.sqrt(radius**2-lensRadius[q]**2)
-    #                 if radius < 0:                             #Decide sag direction
-    #                     yP.append([z0[q]+radius+b,+lensRadius[q]])
-    #                 else:
-    #                     yP.append([z0[q]+radius-b,+lensRadius[q]])
-
-    ''' 
-    List additional connection points // 'NA': Not applicable
-                                      // [0,0]: Straight line
-                                      // [z,y]: connection point coordinate
-    '''
-    # conP=[]
-    # for q in range(surf_len):
-    #     if q == (surf_len-1):                    #Skip the last surface
-    #         conP.append('NA')
-    #     else:
-    #         if optSystem.surfaceData[q][2] == 1: #Refraction index equal to air
-    #             conP.append('NA')
-    #         else:
-    #             if yP[q][1] == yP[q+1][1]:       #off axis points comparison
-    #                 conP.append([0,0])
-    #             else:
-    #                 if yP[q][1] < yP[q+1][1]:    # Size comparizon
-    #                     conP.append([yP[q][0],yP[q+1][1]])
-    #                 else:
-    #                     conP.append([yP[q+1][0],yP[q][1]])
-   
-    # # create arc patches and lines 
-    # surfPatch= []
-    # lines2D  = []
-    
-    # # Optical axis line
-    # lines2D.append(matplotlib.lines.Line2D((z0[0],z0[-1]),(0,0)
-    #                                        ,c='black',lw=1.0,ls='--'))
-    
-    # # Surfaces
-    # for q in range(surf_len):
-    #     #Plot first surface, last surface and curvature equal zero as planes
-    #     if  q == 0 or q==(surf_len-1) or optSystem.surfaceData[q][1] == 0:
-    #         lines2D.append(matplotlib.lines.Line2D((yP[q][0],yP[q][0])
-    #                                               ,(yP[q][1],-yP[q][1])
-    #                                               ,c='black',lw=1.0,ls='-'))
-    #     else:
-    #         radius = 1.0/optSystem.surfaceData[q][1] 
-    #         diam = abs(2*radius)
-    #         if abs(+lensRadius[q]/radius) > 1:
-    #             theta = 90.0
-    #         else:
-    #             theta = math.asin(abs(+lensRadius[q]/radius))*(180/pi)
-            
-    #         if radius < 0:
-    #             angleRot = 0
-    #         else:
-    #             angleRot = 180
-                    
-    #         surfPatch.append(matplotlib.patches.Arc((zR[q],0)
-    #                                                     ,diam
-    #                                                     ,diam
-    #                                                     ,angle=angleRot
-    #                                                     ,theta1=-theta
-    #                                                     ,theta2=+theta
-    #                                                     ,color='black',lw=1.0,ls='-'))
-    #     #Connection lines
-    #     if conP[q]!= 'NA' and q!= (surf_len-1):
-    #         if conP[q]==[0,0]:
-    #             lines2D.append(matplotlib.lines.Line2D((yP[q][0],yP[q+1][0])
-    #                                                   ,(+yP[q][1],+yP[q+1][1])
-    #                                                   ,c='black',lw=1.0,ls='-'))
-                
-    #             lines2D.append(matplotlib.lines.Line2D((yP[q][0],yP[q+1][0])
-    #                                                   ,(-yP[q][1],-yP[q+1][1])
-    #                                                   ,c='black',lw=1.0,ls='-')) 
-    #         else:
-    #             lines2D.append(matplotlib.lines.Line2D((yP[q][0],conP[q][0],yP[q+1][0])
-    #                                                   ,(+yP[q][1],+conP[q][1],+yP[q+1][1])
-    #                                                   ,c='black',lw=1.0,ls='-'))
-                
-    #             lines2D.append(matplotlib.lines.Line2D((yP[q][0],conP[q][0],yP[q+1][0])
-    #                                                   ,(-yP[q][1],-conP[q][1],-yP[q+1][1])
-    #                                                   ,c='black',lw=1.0,ls='-'))
     
     # Plot aperture stop
     HIGH=1.5
     if apIndex != -1:
-        """ # The aperture is draw on the curvature of the surface and not simply on the reference plane
+        # The aperture is draw on the curvature of the surface and not simply on the reference plane
         lines2D.append(matplotlib.lines.Line2D((z0[apIndex],z0[apIndex]),(apRadius,apRadius*HIGH)
                                                ,c='black',lw=2.0,ls='-'))
         lines2D.append(matplotlib.lines.Line2D((z0[apIndex],z0[apIndex]),(-apRadius,-apRadius*HIGH)
                                                ,c='black',lw=2.0,ls='-'))
         """
         apX=[]
-        if optSystem.surfaceData[apIndex][1] == 0:     #Check curvature different from 0
+        if optSystem.surfaceData[apIndex].curvature == 0:     #Check curvature different from 0
                 apX.append(z0[apIndex])
         else:
-            radius = 1/optSystem.surfaceData[apIndex][1]
+            radius = 1/optSystem.surfaceData[apIndex].curvature
             #r**2=apRadius**2+b**2, zSag = (-)r+b or [+]r-b
             b = math.sqrt(radius**2-apRadius**2)
             if radius < 0:                             #Decide sag direction
@@ -301,7 +161,7 @@ def plot_system(optObj, fig=[], ax=[]):
                                                ,c='black',lw=2.0,ls='-'))
         lines2D.append(matplotlib.lines.Line2D((apX[0],apX[0]),(-apRadius,-apRadius*HIGH)
                                                ,c='black',lw=2.0,ls='-'))
-    
+        """ 
     
     #Append arcs and lines to the figigure (fig) and axes (ax)
     for q in surfPatch:
@@ -374,36 +234,4 @@ def plot_rayTrace(rayTrace, fig=[], ax=[], color='b'):
     ax.set_ylim(ylim)    
     
     return fig,ax
-
-if __name__ == '__main__':
-    from ray_src import PointSource
-    from opt_sys import OpSysData
-    #from opt_dsg import OpDesign
-    #Optical system
-    syst1 = OpSysData()
-    syst1.add_surface(2,0,1)
-    syst1.add_surface(2,+0.2,1.5)
-    syst1.add_surface(1,-0.2,1)
-    syst1.add_surface(4,-0.2,1.1)
-    #syst1.add_surface(0,0,1)
-    syst1.add_surface(3,-0.3,1)
-    syst1.add_surface(4,+0.4,1.8)
-    print(syst1)
-    clearSemDia=[2,1,3,2,2,1.5,1.5,1]
-    syst1.plot(clearSemDia)
-    #Ray source
-    #pto1  = PointSource([0,0.5,0],635)
-    #Plot Optical system
-    #syst1.invert_surface_order(0,5)#;clearSemDia=[1,1,1,1,2,1]
-    fig, ax = plt.subplots()
-    plot_system(syst1,fig=fig,ax=ax)
-    plt.show()
-    #Plot Optical design
-    #design1  = OpDesign(pto1,syst1,aprRad=1.5,aprInd=2)
-    #fig, ax = plt.subplots()
-    #fig, ax = plot_system(design1,clearSemDia=clearSemDia,fig=fig,ax=ax,show=True)
-    #fig, ax = plot_rayTrace(design1.raySrcTrace,fig=fig,ax=ax,color='b')
-    #fig, ax = plot_rayTrace(design1.dsgPtoTrace,fig=fig,ax=ax,color='g')
-    #fig, ax = plot_rayTrace(design1.dsgInfTrace,fig=fig,ax=ax,color='r')
-    
- 
+   

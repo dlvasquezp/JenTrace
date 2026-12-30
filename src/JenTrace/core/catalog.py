@@ -7,11 +7,6 @@ Optical Glass information took from:
     SCHOTT: Optical Glass - Datasheets - May 2019
     OHARA:  Glaskatalog_komplett - Version_19_Okt_2018
 """
-try: import JenTrace
-except ModuleNotFoundError: 
-    import os, sys
-    sys.path.insert(0,os.path.dirname(os.getcwd()))
-
 import math
 #Dictionary with Sellmeier Constants for Dispersion Formula
 #/////////////NAME///////B1//////////B2//////////B3/////////C1////////////C2///////////C3///////////       
@@ -359,6 +354,4 @@ def sellmeierDispForm (glass,wvln):
     refIndex= math.sqrt(1 + term1 + term2 + term3)
     
     return refIndex
-
-if __name__ == '__main__':
-    coef= sellmeierDispForm (OPT_GLASS['N-SF5'],1060.0)
+    

@@ -4,16 +4,13 @@ Created on Sat May  2 17:23:54 2020
 @author: David Vasquez
 Function: spot_diagram
 """
-try: import JenTrace
-except ModuleNotFoundError: 
-    import os, sys
-    sys.path.insert(0,os.path.dirname(os.getcwd()))
-    
+   
 import numpy as np
 import random
 import matplotlib.pyplot as plt
-from JenTrace.ray_trc import trace,print_report
-from JenTrace.ray_src import RaySource,PointSource,InfinitySource
+from JenTrace.core.ray_trc import trace,print_report
+from JenTrace.core.ray_src import RaySource,PointSource,InfinitySource
+from JenTrace.core.ray_trc import Prop
 
 def spot_diagram(optDsg, noRings=9, noRays=1000, show=False, plotType ='posXYZ', surfIndex=-1, color='b'):
     '''
@@ -37,7 +34,7 @@ def spot_diagram(optDsg, noRings=9, noRays=1000, show=False, plotType ='posXYZ',
         samSrc=ray_pattern(optDsg,'hexapolar', noRings=noRings)
              
         # Make  Trace
-        samTrace = trace(samSrc.RayList,optSys.SurfaceData)
+        samTrace = trace(samSrc.RayList,optSys.surfaceData)
         
         # Filter the rays that hit outside the aperture
         aprRad = optDsg.aprRad
@@ -45,8 +42,8 @@ def spot_diagram(optDsg, noRings=9, noRays=1000, show=False, plotType ='posXYZ',
         delInd = []
         for rayInd in range(len(samSrc.RayList)):
             # Ray position at aperture plane
-            x = samTrace[rayInd][8][aprInd]
-            y = samTrace[rayInd][9][aprInd]
+            x = samTrace[rayInd][Prop.X][aprInd]
+            y = samTrace[rayInd][Prop.Y][aprInd]
             if x**2 + y**2 > aprRad**2:
                 delInd.append(rayInd)
         
@@ -57,11 +54,11 @@ def spot_diagram(optDsg, noRings=9, noRays=1000, show=False, plotType ='posXYZ',
         if show == True:
             if plotType =='posXYZ':
                 # Chiefray is used as the reference point
-                xCent = optDsg.raySrcTrace[0][8][surfIndex]
-                yCent = optDsg.raySrcTrace[0][9][surfIndex]
+                xCent = optDsg.raySrcTrace[0][Prop.X][surfIndex]
+                yCent = optDsg.raySrcTrace[0][Prop.Y][surfIndex]
                 # XY positions are stored in x/yPtos
-                xPtos = np.array([sptTrace[q][8][surfIndex] for q in range(len(sptTrace))])
-                yPtos = np.array([sptTrace[q][9][surfIndex] for q in range(len(sptTrace))])
+                xPtos = np.array([sptTrace[q][Prop.X][surfIndex] for q in range(len(sptTrace))])
+                yPtos = np.array([sptTrace[q][Prop.Y][surfIndex] for q in range(len(sptTrace))])
                 # Plot limits
                 xDelt = abs(xPtos.max()-xPtos.min())
                 yDelt = abs(yPtos.max()-yPtos.min())
@@ -80,11 +77,11 @@ def spot_diagram(optDsg, noRings=9, noRays=1000, show=False, plotType ='posXYZ',
             
             if plotType =='cosDir':
                 # Chiefray is used as the reference point
-                xCent = optDsg.raySrcTrace[0][19][surfIndex]
-                yCent = optDsg.raySrcTrace[0][20][surfIndex]
+                xCent = optDsg.raySrcTrace[0][Prop.L][surfIndex]
+                yCent = optDsg.raySrcTrace[0][Prop.M][surfIndex]
                 # XY positions are stored in x/yPtos
-                xPtos = np.array([sptTrace[q][19][surfIndex] for q in range(len(sptTrace))])
-                yPtos = np.array([sptTrace[q][20][surfIndex] for q in range(len(sptTrace))])
+                xPtos = np.array([sptTrace[q][Prop.L][surfIndex] for q in range(len(sptTrace))])
+                yPtos = np.array([sptTrace[q][Prop.M][surfIndex] for q in range(len(sptTrace))])
                 # Plot limits
                 xDelt = abs(xPtos.max()-xPtos.min())
                 yDelt = abs(yPtos.max()-yPtos.min())
@@ -177,50 +174,3 @@ def ray_pattern(optDsg, pattern:str, noRings:int, noRays=100, show=False, color=
     
     return samSrc
         
-if __name__ == '__main__':
-    import time
-    from opt_sys import OpSysData
-    from opt_dsg import OpDesign
-    
-    start = time.time()
-    # Instantiate optical system
-    syst1 = OpSysData()
-    syst1.change_surface(30     ,0         ,1      ,surfIndex=0) 
-    syst1.add_surface   (3.50   ,1/12.37   ,'N-BK7')
-    syst1.add_surface   (1.50   ,1/-11.10  ,'N-SF5')
-    syst1.add_surface   (5     ,1/-25.47  ,1.4     )
-    syst1.add_surface   (5     ,0         ,1      )
-    #syst1.changeAperture(1,surfIndex=2)
-    clearSemDia=[1,5.0,5.0,5.0,5.0,1]
-    syst1.plot(clearSemDia)
-    
-    # Instantiate point source
-    pto1  = PointSource([4,4,0],635)
-    
-    # Instantiate optical design
-    design1  = OpDesign(pto1,syst1,aprRad=2,aprInd=4)
-    
-    # autofocus
-    design1.autofocus()
-    
-    # plot design
-    design1.plot()
-    samSrc1,samTrace1 = spot_diagram(design1,show=True)
-    
-    # Instantiate infinity source
-    pto2    = InfinitySource(RaySource.calc_direcCos([+0.0,-0.4,1.0]), 635)
-    design2 = OpDesign(pto2, syst1, aprInd=4)
-    design2.autofocus()
-    design2.plot()
-    samSrc2,samTrace2 = spot_diagram(design2,show=True)
-    
-    print_report(samTrace2)
-    
-    #print_report(samTrace2, 'prop',index=8)
-    #print_report(samTrace2, 'prop',index=9)
-    t1=ray_pattern(design1,'hexapolar', noRings=5)
-    t2=ray_pattern(design1,'sagital', noRings=9)
-    t3=ray_pattern(design2,'tangential', noRings=9)
-    end = time.time()
-    print('-------------------->>>>>>>>>>>>>',end - start)
-    

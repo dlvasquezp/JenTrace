@@ -4,12 +4,7 @@ Created on Wed Sep 23 22:57:23 2026
 
 @author: vasquezpinzondavid
 """
-
-try: import JenTrace
-except ModuleNotFoundError: 
-    import os, sys
-    sys.path.insert(0,os.path.dirname(os.getcwd()))
-from core.catalog import OPT_GLASS
+from JenTrace.core.catalog import OPT_GLASS
 
 class OpSurface:
     varProp     = set()
@@ -197,28 +192,4 @@ class aspheric (OpSurface):
             f"A12={self.A12}, "
             f"A14={self.A14})"
         )
-        
-if __name__=='__main__':
-
-    q = standard(3,1/3.0,'N-BK7')
-    try:
-        q.mark_variable('material')
-    except Exception as excep: 
-        print(excep)
-    
-    w = standard(4,1/4.0,1)
-    e = standard(4,1/4.0,1.5,15)
-    e.mark_variable('thickness')
-    e.mark_variable('curvature')
-    e.unmark_variable('thickness')
-    print(e.varProp)
-    
-    q = paraxial(10,1)
-    print(q.surfType)
-    
-    r = grin()
-    print(r)
-    
-    t = aspheric()
-    print(t)
     
