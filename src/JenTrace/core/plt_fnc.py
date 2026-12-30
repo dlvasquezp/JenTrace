@@ -2,16 +2,44 @@
 """
 Created on Tue Mar 31 20:33:47 2020
 @author: David Vasquez
-function:   -plot_system
+function:   -conic_profile
+            -mechanical_SemDia
+            -plot_system
             -plot_rayTrace
 """
 import math
+import matplotlib.lines
 import matplotlib.patches
+import numpy
 from numpy import pi
 from JenTrace.core.ray_trc import Prop, grinTrace
 
+def conic_profile(surface, noPoints=201):
+    '''
+    Meridional profile (sag, y) of a conic surface, relative to its vertex.
+    
+    sag = c*y**2 / (1 + sqrt(1-(1+K)*(c*y)**2))
+    
+    The profile goes from y=-h to y=+h, where h is the clearSemDia. If K > -1 the 
+    conic is closed and h is limited to its largest height, 1/(|c|*sqrt(1+K)).
+    The higher order coefficients (A4...A14) are not considered.
+    '''
+    c = surface.curvature
+    k = 1 + surface.K
+    h = surface.clearSemDia
+    if k > 0 and c != 0:
+        h = min(h, 1/(abs(c)*math.sqrt(k)))
+    # Sine spacing: more points at the edge, where the slope is higher
+    y = h*numpy.sin(numpy.linspace(-pi/2, pi/2, noPoints))
+    # Rounding errors could lead to a small negative value at the largest height
+    root = numpy.sqrt(numpy.maximum(1 - k*(c*y)**2, 0))
+    return c*y**2/(1 + root), y
+
 def mechanical_SemDia(z,surface):
-    if surface.__class__.__name__ in ["standard","grin","aspheric"]:   
+    if surface.__class__.__name__=="aspheric":
+        sag, y = conic_profile(surface)
+        return [z+sag[-1], y[-1]]
+    elif surface.__class__.__name__ in ["standard","grin"]:   
         if surface.curvature==0:
             return [z,surface.clearSemDia]            
         else:
@@ -77,7 +105,12 @@ def plot_system(optObj, fig=[], ax=[]):
                                                   ,(+surface.clearSemDia,-surface.clearSemDia)
                                                   ,c='black',lw=1.0,ls='-'))
             
-        elif surface.__class__.__name__ in ["standard","grin","aspheric"]:
+        elif surface.__class__.__name__=="aspheric":
+            sag, y = conic_profile(surface)
+            lines2D.append(matplotlib.lines.Line2D(z0[idx]+sag, y
+                                                  ,c='black',lw=1.0,ls='-'))
+            
+        elif surface.__class__.__name__ in ["standard","grin"]:
             if surface.curvature==0:
                 lines2D.append(matplotlib.lines.Line2D((z0[idx],z0[idx])
                                                       ,(+surface.clearSemDia,-surface.clearSemDia)
@@ -165,7 +198,7 @@ def plot_system(optObj, fig=[], ax=[]):
     
     #Append arcs and lines to the figigure (fig) and axes (ax)
     for q in surfPatch:
-        fig.gca().add_patch(q)
+        ax.add_patch(q)
     #fig, ax = plt.subplots()    
     for w in lines2D:
         ax.add_line(w)

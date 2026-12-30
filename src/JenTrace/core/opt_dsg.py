@@ -344,7 +344,7 @@ class OpDesign:
         self.solve_dsg()
         
     def plot(self):
-        print(self.optSys)
+        #print(self.optSys)
         fig, ax = plt.subplots()
         fig, ax = plot_system(self,fig,ax)
         fig, ax = plot_rayTrace(self.raySrcTrace,fig=fig,ax=ax, color='b')
@@ -353,6 +353,7 @@ class OpDesign:
         ax.set_xlabel('z[mm]')
         ax.set_ylabel('y[mm]')
         ax.axis('equal')
+        return fig, ax
         
     def calculate_entrance_pupil(self):
         if self.dsgSolved:

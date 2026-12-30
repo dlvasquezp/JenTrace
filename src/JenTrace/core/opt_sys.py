@@ -223,7 +223,7 @@ class OpSysData:
             
     def plot(self):
         fig, ax = plt.subplots()
-        print(self)
+        #print(self)
         plot_system(self,fig=fig,ax=ax)
         
     def get_varValues(self):
