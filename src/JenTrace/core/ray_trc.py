@@ -18,22 +18,6 @@ import numpy
 from enum import IntEnum
 from scipy.integrate import solve_ivp
 from scipy.interpolate import interp1d
-
-# class Prop(IntEnum):
-#     d,c,n = 0,1,2               #distance,curvature,refraction index
-#     wvln  = 3                  #Wavelength
-#     X0,Y0 = 4,5                 #last position X,Y
-#     X,Y,Z     = 6,7,8          #new position X,Y,Z
-#     check1    = 9              #-> Boolean
-#     L,M,N     = 10,11,12        #new direction cosines
-#     check2    = 13              #-> Boolean
-#     surfType  = 14              #-> 1:Standard, 2:Paraxial, 3:Grin, 4:Aspheric
-#     OPL       = 15              #Optical Path Length
-#     PFL       = 16              #Paraxial Focal Length
-#     #F,G,Delta = 5,6,7           #-
-#     #alfa,beta,gamma = 12,13,14  #last direction cosines 
-#     #cosI,CosIp= 16,17           #-
-#     #K         = 18              #-
     
 class Prop(IntEnum):
     d,c,n = 0,1,2               #distance,curvature,refraction index (grin: local index at X,Y)
@@ -42,7 +26,7 @@ class Prop(IntEnum):
     X,Y,Z = 6,7,8               #position on the surface, relative to its vertex
     check1   = 9                #-> see Status
     L,M,N    = 10,11,12         #direction cosines after the surface
-    check2   = 13               #-> see Status
+    check2   = 13               #-> L**2+M**2+N**2
     surfType = 14               #-> 1:Standard, 2:Paraxial, 3:Grin, 4:Aspheric
     OPL      = 15               #Optical Path Length, accumulated from the start of the ray
     PFL      = 16               #Paraxial Focal Length (nan in other surfaces)
@@ -62,7 +46,6 @@ SURF_TYPES = {'Standard':1, 'Paraxial':2, 'Grin':3, 'Aspheric':4}
 STANDARD, PARAXIAL, GRIN, ASPHERIC = 1,2,3,4
 
 INVALID_RAY_PROP = [Prop.X, Prop.Y, Prop.Z, Prop.L, Prop.M, Prop.N]
-
 
 # Values which are calculated by the ray trace
 CALCULATED = [Prop.X0, Prop.Y0, Prop.X, Prop.Y, Prop.Z, Prop.L, Prop.M, Prop.N, Prop.OPL]
@@ -86,7 +69,7 @@ def trace(RayList,SurfaceData):
     return     : numpy.ndarray [ray, property, surface], see Prop. 
     '''
     i = len(RayList)                          # Ray i
-    j = len(Prop)                             # [d,c,n][X0,Y0][F,G,Delta][X,Y,Z][check1][alfa,beta,gamma][lambda][cosI,CosIp][K][L,M,N][Check2][surfType]
+    j = len(Prop)                             
     k = len(SurfaceData)                      # Surface k
     
     RayTrace = numpy.zeros([i,j,k]) 
@@ -134,6 +117,7 @@ def fill_first(RayList,SurfaceData,RayTrace,i,k):
                 RayTrace[q,Prop.surfType,w] = STANDARD
             elif SurfaceData[w].surfType=="Paraxial":
                 RayTrace[q,Prop.surfType,w] = PARAXIAL
+                RayTrace[q,Prop.PFL,w] = SurfaceData[w].focalLength
             elif SurfaceData[w].surfType=="Grin":
                 RayTrace[q,Prop.surfType,w] = GRIN 
             elif SurfaceData[w].surfType=="Aspheric":
@@ -198,8 +182,50 @@ def standard_refraction(RayTrace,q,w,X0,Y0,X,Y,Z,n,np,Lmin1,Mmin1,Nmin1):
     N = (1/np)*(n*Nmin1 - K*Z + np*CosIp - n*CosI)
     
     #Check for direction cosines
-    check2 = numpy.isclose((L**2+M**2+N**2),1)
+    check2 = L**2+M**2+N**2 #numpy.isclose((L**2+M**2+N**2),1)
         
+    return L,M,N,check2
+
+def paraxial_ray_transfer(RayTrace,q,w):
+    
+    #Transfer part1
+    dmin1 = RayTrace[q,Prop.d ,w-1]
+    
+    Xmin1 = RayTrace[q,Prop.X ,w-1]
+    Ymin1 = RayTrace[q,Prop.Y ,w-1]
+    Zmin1 = RayTrace[q,Prop.Z ,w-1]
+    
+    Lmin1 = RayTrace[q,Prop.L,w-1]
+    Mmin1 = RayTrace[q,Prop.M,w-1]
+    Nmin1 = RayTrace[q,Prop.N,w-1]
+    
+    X0 = Xmin1 + (Lmin1/Nmin1)*(dmin1-Zmin1)
+    Y0 = Ymin1 + (Mmin1/Nmin1)*(dmin1-Zmin1)
+    
+    X,Y,Z = [X0,Y0,0]
+
+    # The ray i meet the surface k
+    check1 = Status.OK    
+    
+    return X0,Y0,X,Y,Z,check1,Lmin1,Mmin1,Nmin1
+
+def paraxial_refraction(RayTrace,q,w,X,Y,Lmin1,Mmin1,Nmin1,n,np):
+    '''
+    Ideal thin lens: np*u' = n*u - x/f, 
+    f is the focal length in air. 
+    '''
+    focalLength = RayTrace[q,Prop.PFL,w]
+    print(focalLength,q,w,X,Y,Lmin1,Mmin1,Nmin1,n,np)
+    try:
+        L = (n*Lmin1/Nmin1 - X/focalLength)/np
+        M = (n*Mmin1/Nmin1 - Y/focalLength)/np
+        N = 1/numpy.sqrt(1 + L**2 + M**2)
+    except ValueError:
+        raise Exception('Error: Paraxial Ray')
+    
+    #Check for direction cosines
+    check2 = L**2+M**2+N**2
+    
     return L,M,N,check2
 
 def make_stop_event(c, surface="sphere", k=0.0, coeffs=None,
@@ -280,7 +306,7 @@ def grin_ray_transfer(SurfaceData,RayTrace,q,w,n_grin,n_grin_dr,stop_event,retur
         rtol=1e-8, atol=1e-10,
         max_step = SurfaceData[w-1].maxStep,
         events=stop_event,
-        #dense_output=True
+        dense_output=True
         )
     
     rGrin, vGrin, qGrin = sol.y
@@ -301,15 +327,27 @@ def grin_ray_transfer(SurfaceData,RayTrace,q,w,n_grin,n_grin_dr,stop_event,retur
     teta = qGrin[-1]
     np = n_grin (r) 
     
+    # if (skewInv != 0) and (r != 0):
+    #     Lmin1 = (1/np)*((g*numpy.cos(teta))-((skewInv/r)*numpy.sin(teta)))
+    #     Mmin1 = (1/np)*((g*numpy.sin(teta))+((skewInv/r)*numpy.cos(teta)))
+    #     Nmin1 = (1/np)*npCosN
+    # else:
+    #     Lmin1 = (1/np)*(g*numpy.cos(teta))
+    #     Mmin1 = (1/np)*(g*numpy.sin(teta))
+    #     Nmin1 = (1/np)*npCosN
+    
     if (skewInv != 0) and (r != 0):
-        Lmin1 = (1/np)*((g*numpy.cos(teta))-((skewInv/r)*numpy.sin(teta)))
-        Mmin1 = (1/np)*((g*numpy.sin(teta))+((skewInv/r)*numpy.cos(teta)))
-        Nmin1 = (1/np)*npCosN
+        Lmin1 = ((g*numpy.cos(teta))-((skewInv/r)*numpy.sin(teta)))
+        Mmin1 = ((g*numpy.sin(teta))+((skewInv/r)*numpy.cos(teta)))
+        Nmin1 = npCosN
     else:
-        Lmin1 = (1/np)*(g*numpy.cos(teta))
-        Mmin1 = (1/np)*(g*numpy.sin(teta))
-        Nmin1 = (1/np)*npCosN
-
+        Lmin1 = g*numpy.cos(teta)
+        Mmin1 = g*numpy.sin(teta)
+        Nmin1 = npCosN
+    
+    vnorm = numpy.sqrt(Lmin1**2+Mmin1**2+Nmin1**2)
+    Lmin1, Mmin1, Nmin1 = [Lmin1, Mmin1, Nmin1]/vnorm
+    
     # The ray i meet the surface k
     check1 = Status.OK
     
@@ -321,10 +359,11 @@ def grin_ray_transfer(SurfaceData,RayTrace,q,w,n_grin,n_grin_dr,stop_event,retur
     #     X0 = interp1d(zGrin, xGrin)(0)
     #     Y0 = interp1d(zGrin, yGrin)(0)
         
-    X0 = X + (Lmin1/Nmin1)*(Z)
-    Y0 = Y + (Mmin1/Nmin1)*(Z)
+    X0 = X - (Lmin1/Nmin1)*(Z)
+    Y0 = Y - (Mmin1/Nmin1)*(Z)
     
     return X0,Y0,X,Y,Z,check1,Lmin1,Mmin1,Nmin1
+
 
 def make_trace(RayList,SurfaceData,RayTrace,i,k):
     for q in range (0,i):                                             #i -> ray indice
@@ -358,9 +397,9 @@ def make_trace(RayList,SurfaceData,RayTrace,i,k):
                     RayTrace[q, Prop.X, w] = X
                     RayTrace[q, Prop.Y, w] = Y
                     RayTrace[q, Prop.Z, w] = Z 
+                    break
                 
-                
-            if prevType == GRIN and surfType == STANDARD:
+            elif prevType == GRIN and surfType == STANDARD:
                 
                 #Transfer
                 ### radial gradient profile #######
@@ -388,8 +427,9 @@ def make_trace(RayList,SurfaceData,RayTrace,i,k):
                     RayTrace[q, Prop.X, w] = X
                     RayTrace[q, Prop.Y, w] = Y
                     RayTrace[q, Prop.Z, w] = Z
+                    break
             
-            if prevType == STANDARD and surfType == GRIN:
+            elif prevType == STANDARD and surfType == GRIN:
                 
                 #Transfer 
                 try:
@@ -423,8 +463,9 @@ def make_trace(RayList,SurfaceData,RayTrace,i,k):
                     RayTrace[q, Prop.X, w] = X
                     RayTrace[q, Prop.Y, w] = Y
                     RayTrace[q, Prop.Z, w] = Z 
+                    break
                 
-            if prevType == GRIN and surfType == GRIN:
+            elif prevType == GRIN and surfType == GRIN:
                 
                 #Transfer
                 ### radial gradient profile #######
@@ -458,6 +499,109 @@ def make_trace(RayList,SurfaceData,RayTrace,i,k):
                     RayTrace[q, Prop.X, w] = X
                     RayTrace[q, Prop.Y, w] = Y
                     RayTrace[q, Prop.Z, w] = Z 
+                    break
+                    
+            elif (prevType == STANDARD and surfType == PARAXIAL) or ( (prevType == PARAXIAL and surfType == PARAXIAL)):
+                
+                #Transfer 
+                X0,Y0,X,Y,Z,check1,Lmin1,Mmin1,Nmin1 = paraxial_ray_transfer(RayTrace,q,w)  
+                #Refractive indices
+                n   = RayTrace[q,Prop.n,w-1]
+                np  = RayTrace[q,Prop.n,w]    
+                #Refraction
+                
+                try:
+                    print('ops',X,Y)
+                    L,M,N,check2 = paraxial_refraction(RayTrace,q,w,X,Y,Lmin1,Mmin1,Nmin1,n,np)
+                    print(L,M,N)
+                except Exception:
+                    #ray reflected instead of refracted
+                    RayTrace[q, INVALID_RAY_PROP, w:] = numpy.nan
+                    RayTrace[q, Prop.check1, w] = Status.INVALID
+                    RayTrace[q, Prop.X, w] = X
+                    RayTrace[q, Prop.Y, w] = Y
+                    RayTrace[q, Prop.Z, w] = Z 
+                    
+                    break
+                
+            elif prevType == GRIN and surfType == PARAXIAL:
+                
+                #Transfer
+                ### radial gradient profile #######
+                n_grin, n_grin_dr = gradient5_radial (SurfaceData[w-1].n0,
+                                                      SurfaceData[w-1].n2, 
+                                                      SurfaceData[w-1].n4, 
+                                                      RayTrace[q,Prop.wvln,w-1],
+                                                      dispModel=SurfaceData[w-1].dispersionModel)
+                c = RayTrace[q,Prop.c,w]
+                stop_event = make_stop_event(c)
+                X0,Y0,X,Y,Z,check1,Lmin1,Mmin1,Nmin1 = grin_ray_transfer(SurfaceData,RayTrace,q,w,n_grin,n_grin_dr,stop_event)
+                
+                #Refractive index
+                r    = numpy.sqrt(numpy.power(X,2)+numpy.power(Y,2))
+                n   = n_grin (r) 
+                
+                np  = RayTrace[q,Prop.n,w]    
+                #Refraction
+                try:
+                    L,M,N,check2 = paraxial_refraction(RayTrace,q,w,X,Y,Lmin1,Mmin1,Nmin1,n,np)
+                except Exception:
+                    #ray reflected instead of refracted
+                    RayTrace[q, INVALID_RAY_PROP, w:] = numpy.nan
+                    RayTrace[q, Prop.check1, w] = Status.INVALID
+                    RayTrace[q, Prop.X, w] = X
+                    RayTrace[q, Prop.Y, w] = Y
+                    RayTrace[q, Prop.Z, w] = Z 
+                    break
+                
+            elif prevType == PARAXIAL and surfType == STANDARD:
+                
+                #Transfer
+                X0,Y0,X,Y,Z,check1,Lmin1,Mmin1,Nmin1 = paraxial_ray_transfer(RayTrace,q,w)
+                
+                #Refractive index
+                n   = RayTrace[q,Prop.n,w-1]
+                np  = RayTrace[q,Prop.n,w]
+                
+                #Refraction
+                try:
+                    L,M,N,check2 = standard_refraction(RayTrace,q,w,X0,Y0,X,Y,Z,n,np,Lmin1,Mmin1,Nmin1)
+                except Exception:
+                    #ray reflected instead of refracted
+                    RayTrace[q, INVALID_RAY_PROP, w:] = numpy.nan
+                    RayTrace[q, Prop.check1, w] = Status.TIR
+                    RayTrace[q, Prop.X, w] = X
+                    RayTrace[q, Prop.Y, w] = Y
+                    RayTrace[q, Prop.Z, w] = Z
+                    break
+                
+            elif prevType == PARAXIAL and surfType == GRIN: 
+                
+                #Transfer
+                X0,Y0,X,Y,Z,check1,Lmin1,Mmin1,Nmin1 = paraxial_ray_transfer(RayTrace,q,w)
+                
+                #Refractive index
+                n   = RayTrace[q,Prop.n,w-1]
+                
+                n_grin, n_grin_dr = gradient5_radial (SurfaceData[w].n0,
+                                              SurfaceData[w].n2, 
+                                              SurfaceData[w].n4, 
+                                              RayTrace[q,Prop.wvln,w],
+                                              dispModel=SurfaceData[w].dispersionModel)
+                r    = numpy.sqrt(numpy.power(X,2)+numpy.power(Y,2))
+                np = n_grin (r)
+
+                #Refraction
+                try:
+                    L,M,N,check2 = standard_refraction(RayTrace,q,w,X0,Y0,X,Y,Z,n,np,Lmin1,Mmin1,Nmin1)
+                except Exception:
+                    #ray reflected instead of refracted
+                    RayTrace[q, INVALID_RAY_PROP, w:] = numpy.nan
+                    RayTrace[q, Prop.check1, w] = Status.TIR
+                    RayTrace[q, Prop.X, w] = X
+                    RayTrace[q, Prop.Y, w] = Y
+                    RayTrace[q, Prop.Z, w] = Z 
+                    break
             
             # Fill matrix
             RayTrace[q,Prop.X0 ,w] = X0

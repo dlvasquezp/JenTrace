@@ -49,8 +49,10 @@ fig.show()
 
 print_report(trace1, 'prop',index=8)
 print_report(trace1, 'prop',index=9)
+print_report(trace1, 'prop',index=13)
 
 print_report(trace1)
 print_report(trace1, 'ray',index=4)
+print_report(trace1, 'ray',index=7)
 
 print(f"Dauer: {dauer:.6f} Sekunden")
