@@ -218,7 +218,7 @@ def plot_system(optObj, fig=[], ax=[]):
     
     return fig,ax
 
-def plot_rayTrace(rayTrace, fig=[], ax=[], color='b'):
+def plot_rayTrace(rayTrace, optObj=None, fig=[], ax=[], color='b'):
     #Check instances
     assert rayTrace.__class__.__name__=='ndarray','Invalid rayTrace' 
     assert fig.__class__.__name__=='Figure'      ,'Invalid figure [fig] instance'
@@ -238,8 +238,19 @@ def plot_rayTrace(rayTrace, fig=[], ax=[], color='b'):
     
         for w in range(1,dim[2]):
             if rayTrace[q][Prop.surfType][w-1]==3:
-                xGrin,yGrin,zGrin = grinTrace (rayTrace,q,w)
-                #print( z0[w-1],rayTrace[q][Prop.Z][w-1])
+
+                # Check optObj type
+                if optObj.__class__.__name__=='OpSysData':
+                    optSystem = optObj
+                else:
+                    if optObj.__class__.__name__=='OpDesign':
+                        optSystem = optObj.optSys
+                    else:
+                        raise TypeError ('Grin trace requires either OpSysData or OpDesign data')
+                
+                surfaceData = optSystem.surfaceData    
+                xGrin,yGrin,zGrin = grinTrace (surfaceData,rayTrace,q,w)
+                
                 lines2D.append(matplotlib.lines.Line2D(zGrin - min(zGrin) + z0[w-1]+ rayTrace[q][Prop.Z][w-1],
                                                        yGrin
                                                        ,color='r'))

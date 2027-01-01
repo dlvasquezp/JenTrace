@@ -4,16 +4,9 @@ Created on Sun Nov 22 2026
 @author: David Vasquez
 Function: 
 Optical Glass information took from:
-    SCHOTT: Optical Glass - Datasheets - May 2019
-    OHARA:  Glaskatalog_komplett - Version_19_Okt_2018
+    GRINTECH: Objective_Lenses_Rev_02-2015
 """
-try: import JenTrace
-except ModuleNotFoundError: 
-    import os, sys
-    sys.path.insert(0,os.path.dirname(os.getcwd()))
-
 import math
-#import numpy
 #Dictionary with Sellmeier Constants for Dispersion Formula
 
 DISP_MODELS = {
@@ -50,10 +43,12 @@ DISP_MODELS = {
 }
 
 
-def gradient5_radial (n0, n2, n4, wvln, dispModel="GTLINEU"):
+def gradient5_radial (n0, n2, n4, wvln_nm, dispModel="GTLINEU"):
     
     dispMat = DISP_MODELS[dispModel]
     refWvln = dispMat['refWvln']
+    wvln = wvln_nm/1000    #Formula uses wavelength in µm
+    
     if refWvln == wvln:
         def n_grin(r):
             nRef = n0 + (n2*(r**2)) + (n4*(r**4))
